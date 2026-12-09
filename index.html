@@ -242,7 +242,7 @@ details summary{cursor:pointer;font-weight:700}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import {getFirestore,doc,collection,setDoc,updateDoc,onSnapshot,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {initializeFirestore,doc,collection,setDoc,updateDoc,getDoc,onSnapshot,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const $=s=>document.querySelector(s);
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -262,7 +262,8 @@ const DEFAULT_Q=[
   {a:'자차 출퇴근 2시간',b:'지옥철 출퇴근 1시간'}
 ];
 let db;
-function connect(cfg){db=getFirestore(initializeApp({apiKey:cfg.a,projectId:cfg.p,authDomain:cfg.p+'.firebaseapp.com'}))}
+// 아이폰 사파리는 기본 스트리밍 연결이 자주 끊겨서 롱폴링을 강제로 사용
+function connect(cfg){db=initializeFirestore(initializeApp({apiKey:cfg.a,projectId:cfg.p,authDomain:cfg.p+'.firebaseapp.com'}),{experimentalForceLongPolling:true})}
 function aliveAt(votes,answers,upto){votes=votes||{};for(let i=0;i<upto;i++){const a=answers[i];if(a==='X')continue;if(votes[i]!==a)return false}return true}
 
 const hash=new URLSearchParams(location.hash.slice(1));
@@ -406,6 +407,18 @@ function initPlayer(){
   },e=>msg('연결 오류',errText(e)));
   P.me=ls.get(key);
   if(P.me)listenMe();
+  // 화면을 다시 켜거나 앱으로 돌아왔을 때, 그리고 10초마다 한 번 최신 상태를 직접 가져옴 (실시간 연결이 끊겨도 진행되도록)
+  const gRef=doc(db,'games',room);
+  async function refresh(gameOnly){
+    if(document.visibilityState!=='visible')return;
+    try{
+      const s=await getDoc(gRef);if(s.exists()){clearTimeout(slow);P.g=s.data();render()}
+      if(P.ref&&gameOnly!==true){const m=await getDoc(P.ref);if(m.exists()){P.data=m.data();render()}}
+    }catch(e){}
+  }
+  document.addEventListener('visibilitychange',()=>refresh());
+  addEventListener('pageshow',()=>refresh());addEventListener('focus',()=>refresh());
+  setInterval(()=>{if(P.g&&P.g.phase!=='ended')refresh(true)},10000);
 
   function listenMe(){
     P.ref=doc(db,'games',room,'players',P.me.id);
