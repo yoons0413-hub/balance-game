@@ -61,10 +61,8 @@ details summary{cursor:pointer;font-weight:700}
   <p class="mut" style="margin:0 0 26px;max-width:58ch;font-size:17px">참가자는 휴대폰을 준비해서 다음 시스템을 접속하여 팀장님이 고를 것 같은 쪽을 선택합니다. 맞힌 사람만 다음 문제로 넘어갑니다. 끝까지 살아남으면 우승!</p>
   <div class="setup">
     <div class="card">
-      <h2 style="font-size:26px;margin-bottom:12px">실시간 DB 연결</h2>
-      <label for="cfgIn">Firebase 설정 붙여넣기</label>
-      <textarea id="cfgIn" spellcheck="false" placeholder='const firebaseConfig = {&#10;  apiKey: "AIza...",&#10;  projectId: "my-balance-game",&#10;  ...&#10;};'></textarea>
-      <p class="mut" id="cfgState" style="font-size:14px;margin:6px 0 14px"></p>
+      <h2 style="font-size:26px;margin-bottom:6px">게임 시작하기</h2>
+      <p class="mut" style="margin:0 0 18px">방을 만들면 참가자용 QR 코드가 나와요.</p>
       <div id="baseBox" hidden style="margin-bottom:14px">
         <label for="baseIn">참가자 접속 주소 (배포한 주소)</label>
         <input id="baseIn" placeholder="https://내사이트.netlify.app/">
@@ -72,15 +70,6 @@ details summary{cursor:pointer;font-weight:700}
       <button class="btn" id="create" type="button" style="width:100%">게임 방 만들기</button>
       <button class="btn ghost" id="resume" type="button" style="width:100%;margin-top:10px" hidden>진행 중인 방 이어서 하기</button>
       <p class="err" id="setupErr"></p>
-      <details>
-        <summary>Firebase 설정은 어디서 가져오나요?</summary>
-        <ol class="steps mut" style="font-size:14px">
-          <li>console.firebase.google.com 에서 프로젝트 만들기</li>
-          <li>빌드 → Firestore Database → 데이터베이스 만들기 → <b>테스트 모드</b></li>
-          <li>프로젝트 설정(톱니) → 내 앱 → 웹 앱(&lt;/&gt;) 추가</li>
-          <li>나오는 <code>firebaseConfig</code> 코드를 통째로 위에 붙여넣기</li>
-        </ol>
-      </details>
     </div>
   </div>
 </div>
@@ -268,13 +257,12 @@ if(hash.get('r'))initPlayer();else initHost();
 /* ================= 진행자 ================= */
 function initHost(){
   const H={};
-  const parseCfg=t=>{const a=t.match(/apiKey["']?\s*[:=]\s*["']([^"']+)/),p=t.match(/projectId["']?\s*[:=]\s*["']([^"']+)/);return a&&p?{a:a[1],p:p[1]}:null};
+  // Network People팀 송년회용 Firebase 프로젝트 (웹 apiKey는 공개돼도 되는 값)
+  const FIXED_CFG={a:'AIzaSyC-_-5hfEz_H5xeRvc69nZDBeiXBYCGHYo',p:'networkgoobye2026'};
   const isWeb=/^https?:$/.test(location.protocol);
   $('#baseBox').hidden=isWeb;
   $('#baseIn').value=ls.get('bg_base')||'';
-  const cfg0=ls.get('bg_cfg');
-  if(cfg0){$('#cfgIn').value=`apiKey: "${cfg0.a}",\nprojectId: "${cfg0.p}"`;$('#cfgState').textContent='저장된 설정: '+cfg0.p}
-  $('#cfgIn').addEventListener('input',()=>{const c=parseCfg($('#cfgIn').value);$('#cfgState').textContent=c?'인식됨: '+c.p:($('#cfgIn').value.trim()?'apiKey와 projectId를 찾지 못했어요':'')});
+  const cfg0=FIXED_CFG;
   const saved=ls.get('bg_host');
   $('#resume').hidden=!(saved&&cfg0);
   if(saved)$('#resume').textContent=`진행 중인 방 ${saved.room} 이어서 하기`;
@@ -285,12 +273,11 @@ function initHost(){
 
   $('#create').onclick=async()=>{
     const err=$('#setupErr');err.textContent='';
-    const cfg=parseCfg($('#cfgIn').value);
-    if(!cfg){err.textContent='Firebase 설정을 붙여넣어 주세요.';return}
+    const cfg=FIXED_CFG;
     const clean=qs.map(q=>({a:q.a.trim(),b:q.b.trim()}));
     if(clean.some(q=>!q.a||!q.b)){err.textContent='빈 선택지가 있어요.';return}
     if(!isWeb&&!/^https?:\/\//.test(baseUrl())){err.textContent='참가자 접속 주소를 입력해 주세요.';return}
-    ls.set('bg_cfg',cfg);ls.set('bg_base',$('#baseIn').value.trim());
+    ls.set('bg_base',$('#baseIn').value.trim());
     const room=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
     $('#create').disabled=true;$('#create').textContent='만드는 중…';
     try{
@@ -300,7 +287,7 @@ function initHost(){
     }catch(e){err.textContent=errText(e)}
     finally{$('#create').disabled=false;$('#create').textContent='게임 방 만들기'}
   };
-  $('#resume').onclick=()=>{const c=ls.get('bg_cfg');if(!db)connect(c);start(saved.room,c)};
+  $('#resume').onclick=()=>{const c=FIXED_CFG;if(!db)connect(c);start(saved.room,c)};
 
   function start(room,cfg){
     H.room=room;H.players=[];H.g=null;
